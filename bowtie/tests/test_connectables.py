@@ -199,6 +199,12 @@ class TestExplicitHappy:
         image = validated(f"image:{name}")
         assert Connectable.from_str(happy) == Connectable.from_str(image)
 
+    def test_direct_parameters(self):
+        name = "bowtie.tests.miniatures:only_supports,dialect=draft7"
+        happy = f"happy:{name}"
+        direct = f"direct:{name}"
+        assert Connectable.from_str(happy) == Connectable.from_str(direct)
+
 
 def test_unknown_connector():
     id = invalidated("asdf:foo")
