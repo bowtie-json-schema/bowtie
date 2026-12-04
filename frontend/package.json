@@ -48,7 +48,7 @@
     "@playwright/test": "^1.65.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@tsconfig/svelte": "^5.0.8",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/urijs": "^1.19.26",
     "eslint": "^10.15.0",
     "eslint-plugin-svelte": "^3.24.1",
