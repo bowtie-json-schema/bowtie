@@ -988,4 +988,7 @@ def sortable_version_key(version: str):
     Generate a sortable key for version strings like "1.2.3".
     """
     parts = version.split(".")
-    return [int(part) if part.isdigit() else part for part in parts]
+    return [
+        (0, int(part), "") if part.isdigit() else (1, 0, part)
+        for part in parts
+    ]

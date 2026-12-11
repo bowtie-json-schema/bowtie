@@ -3311,6 +3311,151 @@ async def test_filter_implementations_json():
     assert stderr == ""
 
 
+def _repo_matrix_versions(name: str) -> list[str]:
+    from bowtie._core import sortable_version_key
+
+    path = (
+        Path(__file__).resolve().parents[2]
+        / "implementations"
+        / name
+        / "matrix-versions.json"
+    )
+    return sorted(
+        set(_json.loads(path.read_text(encoding="utf-8"))),
+        key=sortable_version_key,
+        reverse=True,
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.json
+async def test_versions_json_single():
+    expected = _repo_matrix_versions("java-json-schema")
+    jsonout, stderr = await bowtie(
+        "versions",
+        "-i",
+        "java-json-schema",
+        "--format",
+        "json",
+        json=True,
+    )
+    assert (await command_validator("versions")).validated(jsonout) == {
+        "java-json-schema": expected,
+    }
+    assert stderr == ""
+
+
+@pytest.mark.asyncio
+@pytest.mark.json
+async def test_versions_json_multiple():
+    expected_java = _repo_matrix_versions("java-json-schema")
+    jsonout, stderr = await bowtie(
+        "versions",
+        "-i",
+        "java-json-schema",
+        "-i",
+        "python-jsonschema",
+        "--format",
+        "json",
+        json=True,
+    )
+    assert (await command_validator("versions")).validated(jsonout) == {
+        "java-json-schema": expected_java,
+        "python-jsonschema": [],
+    }
+    assert stderr == ""
+
+
+@pytest.mark.asyncio
+async def test_versions_plain_single():
+    expected = _repo_matrix_versions("java-json-schema")
+    stdout, stderr = await bowtie(
+        "versions",
+        "-i",
+        "java-json-schema",
+        "--format",
+        "plain",
+    )
+    assert stdout.splitlines() == expected
+    assert stderr == ""
+
+
+@pytest.mark.asyncio
+async def test_versions_plain_multiple():
+    expected_java = _repo_matrix_versions("java-json-schema")
+    expected_hyperjump = _repo_matrix_versions("js-hyperjump")
+    stdout, stderr = await bowtie(
+        "versions",
+        "-i",
+        "java-json-schema",
+        "-i",
+        "js-hyperjump",
+        "--format",
+        "plain",
+    )
+    expected_lines = [
+        *(f"java-json-schema {v}" for v in expected_java),
+        *(f"js-hyperjump {v}" for v in expected_hyperjump),
+    ]
+    assert stdout.splitlines() == expected_lines
+    assert stderr == ""
+
+
+@pytest.mark.asyncio
+async def test_versions_pretty():
+    stdout, stderr = await bowtie(
+        "versions",
+        "-i",
+        "java-json-schema",
+        "-i",
+        "python-jsonschema",
+        "--format",
+        "pretty",
+    )
+    assert "java-json-schema" in stdout
+    assert "python-jsonschema" in stdout
+    assert "(none)" in stdout
+    assert _repo_matrix_versions("java-json-schema")[0] in stdout
+    assert stderr == ""
+
+
+@pytest.mark.asyncio
+async def test_versions_markdown():
+    stdout, stderr = await bowtie(
+        "versions",
+        "-i",
+        "java-json-schema",
+        "-i",
+        "python-jsonschema",
+        "--format",
+        "markdown",
+    )
+    parsed = MarkdownIt("gfm-like", {"linkify": False}).parse(stdout)
+    tokens = SyntaxTreeNode(parsed)
+    assert any(node.type == "table" for node in tokens.walk())
+    assert "java-json-schema" in stdout
+    assert "(none)" in stdout
+    assert stderr == ""
+
+
+@pytest.mark.asyncio
+@pytest.mark.json
+async def test_versions_stdin():
+    expected_java = _repo_matrix_versions("java-json-schema")
+    jsonout, stderr = await bowtie(
+        "versions",
+        "--format",
+        "json",
+        stdin="java-json-schema\npython-jsonschema\n",
+        json=True,
+    )
+    assert (await command_validator("versions")).validated(jsonout) == {
+        "java-json-schema": expected_java,
+        "python-jsonschema": [],
+    }
+    assert stderr == ""
+
+
 @pytest.mark.asyncio
 async def test_filter_dialects():
     stdout, stderr = await bowtie("filter-dialects")

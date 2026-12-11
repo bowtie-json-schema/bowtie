@@ -1,0 +1,17 @@
+{
+  "title": "bowtie versions",
+  "description": "Available versions for supported implementations, emitted by `bowtie versions --format json`.",
+
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+
+  "$id": "tag:bowtie.report,2024:cli:versions",
+
+  "type": "object",
+
+  "propertyNames": {
+    "$ref": "tag:bowtie.report,2024:models:implementation:id"
+  },
+  "additionalProperties": {
+    "$ref": "tag:bowtie.report,2024:implementation-matrix-versions"
+  }
+}
