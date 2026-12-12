@@ -1251,9 +1251,10 @@ async def test_unsupported_known_dialect():
     assert re.search(r"does\s+not\s+support", stderr), stderr
 
 
+@pytest.mark.parametrize("validate", [[], ["-V"]])
 @pytest.mark.asyncio
-async def test_direct_connector_exception_does_not_crash():
-    async with run("-i", miniatures.crashes_on_validate) as send:
+async def test_direct_connector_exception_does_not_crash(validate):
+    async with run("-i", miniatures.crashes_on_validate, *validate) as send:
         results, stderr = await send(
             """
             {"description": "1", "schema": {}, "tests": [{"description": "foo", "instance": {}}] }
@@ -1263,6 +1264,7 @@ async def test_direct_connector_exception_does_not_crash():
     assert results == [
         {report_id.crashes_on_validate: ErroredTest.in_errored_case()},
     ], stderr
+    assert "BOOM!" in stderr, stderr
 
 
 @pytest.mark.asyncio
@@ -2795,6 +2797,27 @@ class TestSmoke:
             exit_code=EX.DATAERR,  # one failing implementation fails all
         )
         assert stdout == "", stderr
+
+    @pytest.mark.asyncio
+    @pytest.mark.json
+    async def test_errored_direct(self):
+        jsonout, stderr = await bowtie(
+            "smoke",
+            "--format",
+            "json",
+            "-i",
+            miniatures.crashes_on_validate,
+            json=True,
+            exit_code=EX.DATAERR,
+        )
+        validated = (await command_validator("smoke")).validated(jsonout)
+        assert not validated["success"], stderr
+        assert all(
+            case["errored"] and case["context"]["message"] == "BOOM!"
+            for cases in validated["dialects"].values()
+            for case in cases
+        ), validated
+        assert stderr == ""
 
 
 def _adjust_rich_box(text):
@@ -4657,6 +4680,35 @@ async def test_direct_connectable_python_jsonschema(tmp_path):
         for _, results in report.cases_with_results()
     ] == [
         [{"python-jsonschema": TestResult.VALID}],
+    ], stderr
+
+
+@pytest.mark.asyncio
+async def test_direct_connectable_validate_error_with_protocol_validation(
+    tmp_path,
+):
+    tmp_path.joinpath("schema.json").write_text(
+        '{"$ref": "urn:example:missing"}',
+    )
+    tmp_path.joinpath("instance.json").write_text("1")
+
+    stdout, stderr = await bowtie(
+        "validate",
+        "-V",
+        "-i",
+        "direct:python-jsonschema",
+        tmp_path / "schema.json",
+        tmp_path / "instance.json",
+        exit_code=0,
+    )
+    assert "Unresolvable: urn:example:missing" in stderr, stderr
+
+    report = Report.from_serialized(stdout.splitlines())
+    assert [
+        [test_results for _, test_results in results]
+        for _, results in report.cases_with_results()
+    ] == [
+        [{"python-jsonschema": ErroredTest.in_errored_case()}],
     ], stderr
 
 
