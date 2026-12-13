@@ -2,10 +2,12 @@ from pathlib import Path
 import importlib.metadata
 import os
 import re
+import sys
 
 from bowtie import DOCS, GITHUB, HOMEPAGE, ORG, REPO
 
 SOURCE = Path(__file__).parent
+sys.path.insert(0, str(SOURCE))
 STATIC = SOURCE / "_static"
 
 IMPLEMENTATIONS = Path(__file__).parent.parent / "implementations"
@@ -32,6 +34,7 @@ extensions = [
     "sphinx.ext.intersphinx",
     "sphinx.ext.napoleon",
     "sphinx.ext.todo",
+    "implementation_catalog",
     "sphinx_click",
     "sphinx_copybutton",
     "sphinx_tabs.tabs",
