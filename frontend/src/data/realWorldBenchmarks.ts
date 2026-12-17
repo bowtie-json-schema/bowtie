@@ -1,10 +1,8 @@
 import URI from "urijs";
 
-import siteURI from "./Site";
-
 /**
  * The results of sourcemeta's jsonschema-benchmark: real-world schemas and instance sets, validated by each
- * implementation in its own container. `report.yml` copies the benchmark's latest `data.json` into the site; its
+ * implementation in its own container. The benchmark publishes its latest `data.json` on its GitHub Pages site; its
  * format is the JSON Schema at
  * https://github.com/sourcemeta-research/jsonschema-benchmark/blob/main/site/data.schema.json.
  */
@@ -83,21 +81,10 @@ export function parseRealWorldData(text: string): RealWorldData {
   return candidate as RealWorldData;
 }
 
-/**
- * Where the site serves the results. In development the site's data comes from bowtie.report, which does not have
- * them until this page ships, and the benchmark's bucket allows no other origins, so the dev server proxies them
- * (see vite.config.ts).
- */
-export function realWorldDataURI(): URI {
-  if (import.meta.env.MODE === "development") {
-    // Resolved against the page, so that any base works: "/", "/bowtie/" or a relative "./".
-    return new URI(`${import.meta.env.BASE_URL}jsonschema-benchmark/data.json`).absoluteTo(window.location.href);
-  }
-  // segment(string) appends; segment(array) would replace the site's base path.
-  return siteURI.clone().filename("").segment("jsonschema-benchmark").segment("data.json");
-}
+/** Where the benchmark publishes its latest results. GitHub Pages allows any origin, so the page fetches them. */
+export const REAL_WORLD_DATA_URI = new URI("https://sourcemeta-research.github.io/jsonschema-benchmark/data.json");
 
-export async function fetchRealWorldData(uri: URI = realWorldDataURI()): Promise<RealWorldData> {
+export async function fetchRealWorldData(uri: URI = REAL_WORLD_DATA_URI): Promise<RealWorldData> {
   const response = await fetch(uri.href());
   if (!response.ok) {
     throw new RealWorldDataError(`The benchmark results could not be loaded (${response.status} from ${uri.href()}).`);

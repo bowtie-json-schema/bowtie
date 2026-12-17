@@ -151,20 +151,6 @@ jobs:
             bowtie summary --show failures "${report}" --format markdown >> "$GITHUB_STEP_SUMMARY"
           done
 
-      # The real-world benchmark results the benchmarks page shows, from the
-      # latest run of sourcemeta-research/jsonschema-benchmark on its runner
-      # pool. Its bucket allows no other origins, so the site serves a copy.
-      # Without them only that page is affected, so the site still deploys.
-      - name: Include the real-world benchmark results
-        run: |
-          mkdir -p site/jsonschema-benchmark
-          if ! curl --fail --silent --show-error --retry 3 \
-              --output site/jsonschema-benchmark/data.json \
-              https://sourcemeta-research-jsonschema-benchmark.s3.eu-central-003.backblazeb2.com/latest/data.json; then
-            rm -f site/jsonschema-benchmark/data.json
-            echo "::warning::The real-world benchmark results could not be downloaded; the benchmarks page will say so."
-          fi
-
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: site
