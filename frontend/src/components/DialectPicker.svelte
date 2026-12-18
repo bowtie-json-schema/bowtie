@@ -2,12 +2,14 @@
   import Dialect from "../data/Dialect";
   import { router } from "../stores/router.svelte";
 
-  let { current, base }: { current: string; base: string } = $props();
+  // The query goes along to the new dialect, so that a page's other choices stay as they were.
+  let { current, base, query = "" }: { current: string; base: string; query?: string } = $props();
 
   const dialects = Dialect.newestToOldest();
 
   function onChange(e: Event) {
-    router.navigate(`${base}/${(e.target as HTMLSelectElement).value}`);
+    const path = `${base}/${(e.target as HTMLSelectElement).value}`;
+    router.navigate(query ? `${path}?${query}` : path);
   }
 </script>
 

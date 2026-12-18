@@ -9,6 +9,7 @@
     type RealWorldData,
     fetchRealWorldData,
   } from "../data/realWorldBenchmarks";
+  import { type BenchmarkView, type SchemaOrder, viewFromQuery, viewToQuery } from "../lib/benchmarkView";
   import { chartTip } from "../lib/chartTip.svelte";
   import {
     type Baseline,
@@ -31,6 +32,7 @@
   import RatioMatrix from "../components/RatioMatrix.svelte";
   import SchemaBars from "../components/SchemaBars.svelte";
   import Spinner from "../components/Spinner.svelte";
+  import { router } from "../stores/router.svelte";
 
   dayjs.extend(relativeTime);
 
@@ -57,18 +59,8 @@
   });
   const unknownDialect = $derived(draftName && !requested ? draftName : null);
 
-  // Without a known dialect in the address, the one most of the benchmark's schemas declare.
-  const dialect = $derived.by(() => {
-    if (requested) return requested;
-    const counts: Record<string, number> = {};
-    for (const s of data?.schemas ?? []) if (s.dialect) counts[s.dialect] = (counts[s.dialect] ?? 0) + 1;
-    const common = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
-    try {
-      return common ? Dialect.forURI(common) : Dialect.latest();
-    } catch {
-      return Dialect.latest();
-    }
-  });
+  // Without a known dialect in the address, 2020-12.
+  const dialect = $derived(requested ?? Dialect.withName("draft2020-12"));
 
   // Each implementation's compliance on the dialect, from its Bowtie badge; reloaded when the dialect changes.
   let compliance = $state(new Map<string, Compliance>());
@@ -102,32 +94,44 @@
     return compliance.get(bowtie) ?? { state: "unknown" };
   };
 
+  /* ---------- the view, shared through the address ---------- */
+
+  // Every choice below, read from the address's query, and read again when the address changes from outside
+  // the page (a link followed, Back, an edit), so that a link to a view shows that view.
+  let view = $derived(viewFromQuery(router.query));
+  const choose = (change: Partial<BenchmarkView>) => (view = { ...view, ...change });
+  const query = $derived(viewToQuery(view));
+  // Written back without a reload or a history entry for each choice, so that the address is always a link to what shows.
+  $effect(() => {
+    const path = draftName ? `/benchmarks/${draftName}` : "/benchmarks";
+    const hash = query ? `#${path}?${query}` : `#${path}`;
+    if (location.hash !== hash) history.replaceState(history.state, "", hash);
+  });
+
   /* ---------- filters ---------- */
 
-  let metric = $state<MetricKey>("warm");
-  let baseline = $state<Baseline>("fastest");
-  let onlyCompliant = $state(false);
+  const metric = $derived(view.metric);
   // empty = all (first click narrows, further clicks add), as on Bowtie's other pages
-  let langs = $state<string[]>([]);
-  let chosen = $state<string[]>([]);
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
   const allLangs = $derived([...new Set((data?.impls ?? []).map((i) => i.lang || "Other"))].sort());
+  // A language in a link that the results do not have would hide everything, with no chip to undo it.
+  const langs = $derived(view.langs.filter((l) => allLangs.includes(l)));
 
   // What the language and compliance filters leave; the implementation chips choose among these.
   const candidates = $derived(
     (data?.impls ?? [])
       .filter((i) => langs.length === 0 || langs.includes(i.lang || "Other"))
-      .filter((i) => !onlyCompliant || isFullyCompliant(complianceFor(i.id))),
+      .filter((i) => !view.onlyCompliant || isFullyCompliant(complianceFor(i.id))),
   );
   // A pick the other filters have hidden stops counting, so picking none of the candidates means all of them.
-  const picked = $derived(chosen.filter((id) => candidates.some((i) => i.id === id)));
+  const picked = $derived(view.chosen.filter((id) => candidates.some((i) => i.id === id)));
   const shown = $derived(candidates.filter((i) => picked.length === 0 || picked.includes(i.id)));
   const selected = $derived(shown.map((i) => i.id));
 
   // A baseline that the filters remove falls back to the fastest on each schema.
   const effectiveBaseline = $derived<Baseline>(
-    baseline !== "fastest" && !selected.includes(baseline) ? "fastest" : baseline,
+    view.baseline !== "fastest" && !selected.includes(view.baseline) ? "fastest" : view.baseline,
   );
 
   const table = $derived(data ? new MetricTable(data, metric) : null);
@@ -135,37 +139,36 @@
 
   /* ---------- by schema ---------- */
 
-  let order = $state<"name" | "docs" | "size" | "spread">("name");
-  let showMedian = $state(false);
   const orderedSchemas = $derived.by(() => {
     if (!data || !table) return [];
     const list = data.schemas.slice();
-    if (order === "name") list.sort((a, b) => a.name.localeCompare(b.name));
-    if (order === "docs") list.sort((a, b) => (b.docs ?? 0) - (a.docs ?? 0));
-    if (order === "size") list.sort((a, b) => (b.sizeKb ?? 0) - (a.sizeKb ?? 0));
-    if (order === "spread") list.sort((a, b) => spread(table, b.name, selected) - spread(table, a.name, selected));
+    if (view.order === "name") list.sort((a, b) => a.name.localeCompare(b.name));
+    if (view.order === "docs") list.sort((a, b) => (b.docs ?? 0) - (a.docs ?? 0));
+    if (view.order === "size") list.sort((a, b) => (b.sizeKb ?? 0) - (a.sizeKb ?? 0));
+    if (view.order === "spread") list.sort((a, b) => spread(table, b.name, selected) - spread(table, a.name, selected));
     return list;
   });
 
   /* ---------- one schema ---------- */
 
-  let schemaName = $state("");
-  let logScale = $state(true);
-  const currentSchema = $derived(schemaName || data?.schemas[0]?.name || "");
+  // A schema the results do not have, as in an old link, falls back to the first.
+  const currentSchema = $derived(
+    data?.schemas.some((s) => s.name === view.schema) ? view.schema : data?.schemas[0]?.name || "",
+  );
   const schemaInfo = $derived(data?.schemas.find((s) => s.name === currentSchema));
   function showSchema(name: string) {
-    schemaName = name;
+    choose({ schema: name });
     document.getElementById("schema-detail")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   /* ---------- head to head ---------- */
 
-  let pickA = $state("");
-  let pickB = $state("");
   // Only what the filters show; a pick they hide falls back to the leaders.
-  const a = $derived(selected.includes(pickA) ? pickA : ranking[0]?.impl || "");
+  const a = $derived(selected.includes(view.first) ? view.first : ranking[0]?.impl || "");
   const b = $derived(
-    selected.includes(pickB) && pickB !== a ? pickB : ranking.find((s) => s.impl !== a)?.impl || "",
+    selected.includes(view.second) && view.second !== a
+      ? view.second
+      : ranking.find((s) => s.impl !== a)?.impl || "",
   );
   const h2h = $derived(table && data && a && b ? headToHead(table, data.schemas, a, b) : null);
 
@@ -204,7 +207,7 @@
   <div class="shell bench-shell">
     <aside class="rail filters" aria-label="Filters">
       <div class="rail-group">
-        <DialectPicker current={dialect.shortName} base="/benchmarks" />
+        <DialectPicker current={dialect.shortName} base="/benchmarks" {query} />
         {#if unknownDialect}
           <p class="hint" role="status">Bowtie has no dialect called “{unknownDialect}”, so this shows {dialect.prettyName}.</p>
         {/if}
@@ -214,14 +217,14 @@
         <span class="label">Measure</span>
         <div class="chips">
           {#each Object.entries(METRICS) as [key, m] (key)}
-            <button class="chip" aria-pressed={metric === key} onclick={() => (metric = key as MetricKey)}>{m.label}</button>
+            <button class="chip" aria-pressed={metric === key} onclick={() => choose({ metric: key as MetricKey })}>{m.label}</button>
           {/each}
         </div>
       </div>
 
       <div class="rail-group">
         <label class="label" for="baseline">Compare with</label>
-        <select id="baseline" class="select" value={effectiveBaseline} onchange={(e) => (baseline = (e.target as HTMLSelectElement).value)}>
+        <select id="baseline" class="select" value={effectiveBaseline} onchange={(e) => choose({ baseline: (e.target as HTMLSelectElement).value })}>
           <option value="fastest">The {bestWord(metric)} on each schema</option>
           {#each shown as i (i.id)}<option value={i.id}>{i.name}</option>{/each}
         </select>
@@ -230,7 +233,7 @@
       <div class="rail-group">
         <span class="label">Bowtie compliance</span>
         <div class="chips">
-          <button class="chip" aria-pressed={onlyCompliant} onclick={() => (onlyCompliant = !onlyCompliant)}>
+          <button class="chip" aria-pressed={view.onlyCompliant} onclick={() => choose({ onlyCompliant: !view.onlyCompliant })}>
             Only 100% on {dialect.prettyName}
           </button>
         </div>
@@ -249,7 +252,7 @@
         <span class="label">Language</span>
         <div class="chips">
           {#each allLangs as lang (lang)}
-            <button class="chip" aria-pressed={langs.includes(lang)} onclick={() => (langs = toggle(langs, lang))}>{lang}</button>
+            <button class="chip" aria-pressed={langs.includes(lang)} onclick={() => choose({ langs: toggle(langs, lang) })}>{lang}</button>
           {/each}
         </div>
       </div>
@@ -262,7 +265,7 @@
         <ul class="impl-list">
           {#each candidates as i (i.id)}
             <li>
-              <button class="impl-chip" aria-pressed={picked.includes(i.id)} onclick={() => (chosen = toggle(picked, i.id))}>
+              <button class="impl-chip" aria-pressed={picked.includes(i.id)} onclick={() => choose({ chosen: toggle(picked, i.id) })}>
                 <span class="nm">{i.name}</span>
                 <ComplianceChip compliance={complianceFor(i.id)} dialectName={dialect.prettyName} />
               </button>
@@ -325,17 +328,17 @@
               <span>By schema</span>
               <span class="controls">
                 <label class="inline"><span class="label">Order</span>
-                  <select class="select" bind:value={order}>
+                  <select class="select" value={view.order} onchange={(e) => choose({ order: (e.target as HTMLSelectElement).value as SchemaOrder })}>
                     <option value="name">Name</option><option value="docs">Instances</option>
                     <option value="size">Schema size</option><option value="spread">Spread</option>
                   </select>
                 </label>
-                <button class="chip" aria-pressed={showMedian} onclick={() => (showMedian = !showMedian)}>Medians</button>
+                <button class="chip" aria-pressed={view.showMedian} onclick={() => choose({ showMedian: !view.showMedian })}>Medians</button>
               </span>
             </header>
             <div class="body">
               <p class="hint">
-                {showMedian ? "The median of each implementation on each schema" : effectiveBaseline === "fastest"
+                {view.showMedian ? "The median of each implementation on each schema" : effectiveBaseline === "fastest"
                   ? `Each implementation as a multiple of the ${bestWord(metric)} of the selection on each schema`
                   : `Each implementation as a multiple of ${nameOf(effectiveBaseline)}: below 1 is ${betterWord(metric)}, above ${worseWord(metric)}`}.
                 Darker is further from level; ✕ failed to validate, · not run. Choose a schema for its detail.
@@ -347,7 +350,7 @@
                 baseline={effectiveBaseline}
                 {selected}
                 {metric}
-                {showMedian}
+                showMedian={view.showMedian}
                 {nameOf}
                 current={currentSchema}
                 onSchema={showSchema}
@@ -358,12 +361,12 @@
           <div class="card" id="schema-detail">
             <header class="split">
               <label class="inline"><span>Schema</span>
-                <select class="select" value={currentSchema} onchange={(e) => (schemaName = (e.target as HTMLSelectElement).value)}>
+                <select class="select" value={currentSchema} onchange={(e) => choose({ schema: (e.target as HTMLSelectElement).value })}>
                   {#each data.schemas as s (s.name)}<option value={s.name}>{s.name}</option>{/each}
                 </select>
               </label>
               <span class="controls">
-                <button class="chip" aria-pressed={logScale} onclick={() => (logScale = !logScale)}>Log scale</button>
+                <button class="chip" aria-pressed={view.logScale} onclick={() => choose({ logScale: !view.logScale })}>Log scale</button>
               </span>
             </header>
             <div class="body">
@@ -372,7 +375,7 @@
                   {#if schemaInfo.docs}{schemaInfo.docs} instances · {/if}{#if schemaInfo.avgDoc}{Math.round(schemaInfo.avgDoc)} bytes each on average · {/if}{#if schemaInfo.sizeKb}{schemaInfo.sizeKb} KB schema · {/if}<a href={`${BENCHMARK_REPOSITORY}/tree/main/schemas/${encodeURIComponent(schemaInfo.name)}`}>schema and instances</a>
                 </p>
               {/if}
-              <SchemaBars {table} schema={currentSchema} {selected} baseline={effectiveBaseline} {metric} log={logScale} {nameOf} {hrefOf} />
+              <SchemaBars {table} schema={currentSchema} {selected} baseline={effectiveBaseline} {metric} log={view.logScale} {nameOf} {hrefOf} />
               <p class="hint">Bars show the median of {data.meta.runs} runs; the whisker spans the {METRICS[metric].kb ? "lowest and highest" : "fastest and slowest"} run.</p>
             </div>
           </div>
@@ -381,11 +384,11 @@
             <header class="split">
               <span>Head to head</span>
               <span class="controls">
-                <select class="select" aria-label="First implementation" value={a} onchange={(e) => (pickA = (e.target as HTMLSelectElement).value)}>
+                <select class="select" aria-label="First implementation" value={a} onchange={(e) => choose({ first: (e.target as HTMLSelectElement).value })}>
                   {#each shown as i (i.id)}<option value={i.id}>{i.name}</option>{/each}
                 </select>
                 <span class="vs">vs</span>
-                <select class="select" aria-label="Second implementation" value={b} onchange={(e) => (pickB = (e.target as HTMLSelectElement).value)}>
+                <select class="select" aria-label="Second implementation" value={b} onchange={(e) => choose({ second: (e.target as HTMLSelectElement).value })}>
                   {#each shown as i (i.id)}<option value={i.id}>{i.name}</option>{/each}
                 </select>
               </span>
