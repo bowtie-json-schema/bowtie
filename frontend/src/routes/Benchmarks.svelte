@@ -163,8 +163,14 @@
 
   /* ---------- head to head ---------- */
 
-  // Only what the filters show; a pick they hide falls back to the leaders.
-  const a = $derived(selected.includes(view.first) ? view.first : ranking[0]?.impl || "");
+  // Only what the filters show; a pick they hide falls back to the baseline, when it is an implementation, and the leaders.
+  const a = $derived(
+    selected.includes(view.first)
+      ? view.first
+      : effectiveBaseline !== "fastest"
+        ? effectiveBaseline
+        : ranking[0]?.impl || "",
+  );
   const b = $derived(
     selected.includes(view.second) && view.second !== a
       ? view.second

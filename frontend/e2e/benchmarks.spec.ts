@@ -295,3 +295,28 @@ test.describe("a link", () => {
     await expect(page).toHaveURL(/#\/benchmarks$/);
   });
 });
+
+test.describe("head to head", () => {
+  test("compares the baseline first, when it is an implementation", async ({ page }) => {
+    await page.goto("/#/benchmarks?baseline=boon");
+    await page.waitForSelector(rows);
+
+    await expect(page.getByLabel("First implementation")).toHaveValue("boon");
+    await expect(page.getByLabel("Second implementation")).not.toHaveValue("boon");
+  });
+
+  test("compares the leader first, when the baseline is the fastest on each schema", async ({ page }) => {
+    await page.goto("/#/benchmarks");
+    await page.waitForSelector(rows);
+
+    const leader = await page.locator(rows).first().getAttribute("data-impl");
+    await expect(page.getByLabel("First implementation")).toHaveValue(leader!);
+  });
+
+  test("keeps a first pick over the baseline", async ({ page }) => {
+    await page.goto("/#/benchmarks?baseline=boon&first=blaze");
+    await page.waitForSelector(rows);
+
+    await expect(page.getByLabel("First implementation")).toHaveValue("blaze");
+  });
+});
