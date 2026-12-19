@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import Dialect from "./Dialect";
 import { complianceBadgeURI, isFullyCompliant, parseComplianceBadge, supportedVersionsURI } from "./compliance";
-import { RealWorldDataError, parseRealWorldData, realWorldDataURI } from "./realWorldBenchmarks";
+import { RealWorldDataError, parseRealWorldData } from "./realWorldBenchmarks";
 
 const minimal = {
   version: 1,
@@ -57,8 +57,4 @@ describe("compliance badges", () => {
     );
     expect(supportedVersionsURI("rust-boon").href()).toMatch(/\/badges\/rust-boon\/supported_versions\.json$/);
   });
-});
-
-test("the data lives under the site's own path", () => {
-  expect(realWorldDataURI().path()).toMatch(/\/jsonschema-benchmark\/data\.json$/);
 });

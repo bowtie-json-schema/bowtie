@@ -536,6 +536,12 @@
     color: var(--text-muted);
     font-size: var(--fs-sm);
   }
+  /* A link sharing a cell with text (the workflow run, after when it ran) needs
+     more than its colour to stand out, as links in running text do elsewhere. */
+  .kv a {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
   .about p {
     margin: 0 0 10px;
     color: var(--text-muted);
