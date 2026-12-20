@@ -2,7 +2,7 @@
 Adding a New Implementation
 ===========================
 
-The purpose of `Bowtie` is to support passing :term:`instances <instance>` and :term:`schemas <schema>` through a large number of JSON Schema implementations, collecting their output for comparison.
+The purpose of `Bowtie` is to support passing `instances <https://json-schema.org/learn/glossary#instance>`_ and `schemas <https://json-schema.org/learn/glossary#schema>`_ through a large number of JSON Schema implementations, collecting their output for comparison.
 
 If you've written or used an implementation of JSON Schema which isn't already supported, let's see how you can add support for it to Bowtie.
 
