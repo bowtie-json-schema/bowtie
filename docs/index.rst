@@ -23,6 +23,7 @@ If you're just interested in how implementations stack up against each other, yo
   :hidden:
 
   cli
+  implementations
   github-actions
   contributing
   implementers
