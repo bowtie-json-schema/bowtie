@@ -9,6 +9,7 @@ from importlib import metadata
 from typing import TYPE_CHECKING, Any, Never
 import pkgutil
 import platform
+import traceback
 
 from attrs import asdict, field, frozen, mutable
 from referencing.jsonschema import EMPTY_REGISTRY
@@ -16,7 +17,6 @@ from url import URL
 
 from bowtie import DOCS, HOMEPAGE, REPO
 from bowtie._commands import (
-    CaseErrored,
     CaseResult,
     FlagTestResult,
     SkippedTest,
@@ -113,9 +113,11 @@ class Unconnection[E: Exception]:
                 except Exception as err:  # noqa: BLE001
                     return {
                         "seq": seq,
-                        **CaseErrored.uncaught(
-                            message=str(err),
-                        ).serializable(),
+                        "errored": True,
+                        "context": {
+                            "message": str(err),
+                            "traceback": traceback.format_exc(),
+                        },
                     }
                 return {  # FIXME: Bleh this is not SeqResult
                     "seq": seq,
