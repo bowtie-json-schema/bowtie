@@ -70,6 +70,14 @@ test("peak memory is compared by the lowest memory, not the fastest", async ({ p
   await expect(page.locator(".rbars")).not.toContainText("fastest");
 });
 
+test("without a dialect in the address, compliance is on 2020-12", async ({ page }) => {
+  await page.goto("/#/benchmarks");
+  await page.waitForSelector(rows);
+
+  await expect(page.getByRole("button", { name: "Only 100% on Draft 2020-12" })).toBeVisible();
+  await expect(page.getByLabel("Choose dialect")).toHaveValue("draft2020-12");
+});
+
 test("the dialect picker chooses which compliance counts", async ({ page }) => {
   await page.goto("/#/benchmarks/draft7");
   await page.waitForSelector(rows);
@@ -80,13 +88,13 @@ test("the dialect picker chooses which compliance counts", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Only 100% on Draft 2020-12" })).toBeVisible();
 });
 
-test("a dialect Bowtie does not know falls back to the common one, with a note", async ({ page }) => {
+test("a dialect Bowtie does not know falls back to 2020-12, with a note", async ({ page }) => {
   for (const name of ["draft99", "v1"]) {
     await page.goto(`/#/benchmarks/${name}`);
     await page.waitForSelector(rows);
 
     await expect(page.getByRole("status")).toHaveText(
-      `Bowtie has no dialect called “${name}”, so this shows Draft 7.`,
+      `Bowtie has no dialect called “${name}”, so this shows Draft 2020-12.`,
     );
     await expect(page.locator(rows)).toHaveCount(30);
   }
@@ -232,5 +240,83 @@ test.describe("a language filter", () => {
     await page.locator(".filters .chip", { hasText: /^Rust$/ }).click();
     await page.locator(".filters .chip", { hasText: /^Python$/ }).click();
     await expect(page.locator(rows)).toHaveCount(inLanguage("Python"));
+  });
+});
+
+test.describe("a link", () => {
+  test("keeps the filters in the address as they are chosen", async ({ page }) => {
+    await page.goto("/#/benchmarks/draft7");
+    await page.waitForSelector(rows);
+
+    await page.getByRole("button", { name: "Peak memory" }).click();
+    await page.locator(".filters .chip", { hasText: /^Rust$/ }).click();
+    await page.locator(".filters .impl-chip", { hasText: "boon" }).click();
+
+    await expect(page).toHaveURL(/#\/benchmarks\/draft7\?measure=memory&language=Rust&implementation=boon$/);
+  });
+
+  test("shows the view it names", async ({ page }) => {
+    await page.goto("/#/benchmarks?measure=memory&language=Rust&order=spread&schema=geojson&scale=linear");
+    await page.waitForSelector(rows);
+
+    await expect(page.getByRole("button", { name: "Peak memory" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".filters .chip", { hasText: /^Rust$/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(rows)).toHaveCount(fixture.impls.filter((i) => i.lang === "Rust").length);
+    await expect(page.locator(".card header select").first()).toHaveValue("spread");
+    await expect(page.locator("#schema-detail select")).toHaveValue("geojson");
+    await expect(page.getByRole("button", { name: "Log scale" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("passes over a language and a schema the results do not have", async ({ page }) => {
+    await page.goto("/#/benchmarks?language=COBOL&schema=no-such-schema");
+    await page.waitForSelector(rows);
+
+    await expect(page.locator(rows)).toHaveCount(30);
+    await expect(page.locator("#schema-detail select")).not.toHaveValue("no-such-schema");
+  });
+
+  test("keeps its filters when the dialect changes", async ({ page }) => {
+    await page.goto("/#/benchmarks/draft7?measure=memory&language=Rust");
+    await page.waitForSelector(rows);
+
+    await page.getByLabel("Choose dialect").selectOption("draft2020-12");
+
+    await expect(page).toHaveURL(/#\/benchmarks\/draft2020-12\?measure=memory&language=Rust$/);
+    await expect(page.getByRole("button", { name: "Peak memory" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("to the page without filters clears them", async ({ page }) => {
+    await page.goto("/#/benchmarks?measure=memory");
+    await page.waitForSelector(rows);
+
+    await page.evaluate(() => (location.hash = "#/benchmarks"));
+
+    await expect(page.getByRole("button", { name: "Warm", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(/#\/benchmarks$/);
+  });
+});
+
+test.describe("head to head", () => {
+  test("compares the baseline first, when it is an implementation", async ({ page }) => {
+    await page.goto("/#/benchmarks?baseline=boon");
+    await page.waitForSelector(rows);
+
+    await expect(page.getByLabel("First implementation")).toHaveValue("boon");
+    await expect(page.getByLabel("Second implementation")).not.toHaveValue("boon");
+  });
+
+  test("compares the leader first, when the baseline is the fastest on each schema", async ({ page }) => {
+    await page.goto("/#/benchmarks");
+    await page.waitForSelector(rows);
+
+    const leader = await page.locator(rows).first().getAttribute("data-impl");
+    await expect(page.getByLabel("First implementation")).toHaveValue(leader!);
+  });
+
+  test("keeps a first pick over the baseline", async ({ page }) => {
+    await page.goto("/#/benchmarks?baseline=boon&first=blaze");
+    await page.waitForSelector(rows);
+
+    await expect(page.getByLabel("First implementation")).toHaveValue("blaze");
   });
 });
