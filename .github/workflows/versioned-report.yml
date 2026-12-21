@@ -20,8 +20,6 @@ concurrency:
   group: versioned-reports
   cancel-in-progress: true
 
-env:
-  GH_ORGANIZATION: ${{ github.repository_owner }}
 jobs:
   list-implementations:
     name: List Implementations
@@ -36,46 +34,30 @@ jobs:
       - name: Install Bowtie
         uses: $/
 
-      - name: List all Bowtie Supported Implementations having a "matrix-versions.json" file
+      - name: List Bowtie Supported Implementations with versions
         id: implementations-matrix
         env:
-          GH_TOKEN: ${{ github.token }} # because we use gh CLI in the script (https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/using-github-cli-in-workflows)
+          GITHUB_TOKEN: ${{ github.token }}
           INPUTS_IMPLEMENTATION: ${{ inputs.implementation }}
         run: |
           implementation=${INPUTS_IMPLEMENTATION}
-          IMPLEMENTATIONS=$(bowtie filter-implementations --format json)
-          MATRIX="[]"
           if [ -n "$implementation" ]; then
-            if echo "$IMPLEMENTATIONS" | jq -e --arg impl "$implementation" 'index($impl) != null' > /dev/null; then
-              if [ -f "implementations/$implementation/matrix-versions.json" ]; then
-                MATRIX=$(echo $MATRIX | jq --arg impl "$implementation" '. + [$impl]')
-              else
-                echo "No \`matrix-versions.json\` file found for implementation ('$implementation')."
-                exit 1
-              fi
-            else
+            IMPLEMENTATIONS=$(bowtie filter-implementations --format json)
+            if ! echo "$IMPLEMENTATIONS" | jq -e --arg impl "$implementation" 'index($impl) != null' > /dev/null; then
               echo "No such implementation ('$implementation') found. Please provide a correct implementation name."
               echo "To see a list of all Bowtie supported implementations, run \`bowtie filter-implementations\`."
               exit 1
             fi
+            VERSIONS=$(bowtie versions -i "$implementation" --format json)
+            if ! echo "$VERSIONS" | jq -e --arg impl "$implementation" '.[$impl] | length > 0' > /dev/null; then
+              echo "No versions found for implementation ('$implementation')."
+              exit 1
+            fi
+            MATRIX=$(jq -cn --arg impl "$implementation" '[$impl]')
           else
-            for impl in $(echo "$IMPLEMENTATIONS" | jq -r '.[]'); do
-              if [ -f "implementations/$impl/matrix-versions.json" ]; then
-                MATRIX=$(echo $MATRIX | jq --arg impl "$impl" '. + [$impl]')
-              elif [ ! -d "implementations/$impl" ]; then
-                echo "Collecting versions for remote impl $impl"
-                versions=$(gh api \
-                  -H "Accept: application/vnd.github+json" \
-                  -H "X-GitHub-Api-Version: 2022-11-28" \
-                  /repos/$GH_ORGANIZATION/$impl/git/matching-refs/tags/harness-release- | jq -c)
-
-                if [ "$versions" != "[]" ]; then
-                  MATRIX=$(echo $MATRIX | jq --arg impl "$impl" '. + [$impl]')
-                fi
-              fi
-            done
+            MATRIX=$(bowtie versions --format json | jq -c '[to_entries[] | select(.value | length > 0) | .key]')
           fi
-          echo "implementations=$(echo $MATRIX | jq -c .)" >> $GITHUB_OUTPUT
+          echo "implementations=$MATRIX" >> $GITHUB_OUTPUT
 
   regenerate-versioned-reports:
     name: Generate Versioned Reports
@@ -104,23 +86,17 @@ jobs:
 
       - name: Generate versioned reports for ${{ matrix.implementation }}
         env:
-          # Lets bowtie list an extracted harness's version tags un-throttled.
+          # Lets bowtie list a harness's versions un-throttled.
           GITHUB_TOKEN: ${{ github.token }}
           MATRIX_IMPLEMENTATION: ${{ matrix.implementation }}
         run: |
           impl=${MATRIX_IMPLEMENTATION}
-          # bowtie discovers an extracted harness's versions from its
-          # harness-release-* tags on its own; the current image plus every
-          # discovered version is collected, each keyed by the version the image
-          # reports, unavailable ones skipped. The few in-repo harnesses instead
-          # pin their versions in a committed matrix-versions.json we pass through.
-          images="-i image:$impl"
-          if [ -f "implementations/$impl/matrix-versions.json" ]; then
-            for version in $(jq -r '.[]' "implementations/$impl/matrix-versions.json"); do
-              images="$images -i image:$impl:$version"
-            done
-          fi
-          bowtie site collect --versioned $images \
+          # bowtie discovers each harness's versions on its own (from
+          # matrix-versions.json for in-repo harnesses, or harness-release-*
+          # tags for extracted ones); the current image plus every discovered
+          # version is collected, each keyed by the version the image
+          # reports, unavailable ones skipped.
+          bowtie site collect --versioned -i "image:$impl" \
             --suite ./json-schema-test-suite \
             --output "$impl"
 

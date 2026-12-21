@@ -151,6 +151,7 @@ _COMMAND_GROUPS = {
                 "site",
                 "statistics",
                 "trend",
+                "versions",
             ],
         ),
         CommandGroupDict(
@@ -216,6 +217,7 @@ _OPTION_GROUPS = {
             ],
         ),
         ("info", [("Basic Options", ["implementation", "format"])]),
+        ("versions", [("Basic Options", ["implementation", "format"])]),
         (
             "smoke",
             [
@@ -1909,6 +1911,115 @@ async def info(
         else:
             output = serializable
         click.echo(json.dumps(output, indent=2))
+
+
+@subcommand
+@click.option(
+    "--implementation",
+    "-i",
+    "connectables",
+    type=_connectables.ClickParam(),
+    default=lambda: (
+        sorted(Implementation.known())
+        if sys.stdin.isatty() or "CI" in os.environ
+        else [line.strip() for line in sys.stdin if line.strip()]
+    ),
+    multiple=True,
+    metavar="IMPLEMENTATION",
+    help=(
+        "A connectable ID for a JSON Schema implementation supported "
+        "by Bowtie. May be repeated multiple times to select multiple "
+        "implementations. "
+        "Run `bowtie filter-implementations` for the full list of "
+        "supported implementations."
+    ),
+)
+@format_option(
+    default=lambda: "pretty" if sys.stdout.isatty() else "json",
+    show_default="pretty if stdout is a tty, otherwise JSON",
+    type=click.Choice(["json", "pretty", "markdown", "plain"]),
+)
+def versions(
+    connectables: Iterable[Connectable],
+    format: Literal["json", "pretty", "markdown", "plain"],
+) -> int:
+    """
+    Show available versions for supported implementations.
+    """
+    ids = list(dict.fromkeys(each.report_id for each in connectables))
+
+    async def fetch_all() -> dict[ConnectableId, list[str]]:
+        semaphore = asyncio.Semaphore(8)
+
+        async def one(id: ConnectableId) -> tuple[ConnectableId, list[str]]:
+            async with semaphore:
+                return id, await asyncio.to_thread(
+                    _github.fetch_versions_of,
+                    id,
+                )
+
+        return dict(await asyncio.gather(*(one(id) for id in ids)))
+
+    try:
+        results = asyncio.run(fetch_all())
+    except _github.RateLimitExceeded as err:
+        error = DiagnosticError(
+            code="rate-limit-exceeded",
+            message="GitHub API rate limit exceeded while fetching versions.",
+            causes=[str(err)],
+            hint_stmt=(
+                "Set `$GITHUB_TOKEN` (or pass `-i` for a specific "
+                "implementation) to avoid hitting the anonymous rate limit."
+            ),
+        )
+        STDERR.print(error)
+        return EX.TEMPFAIL
+    except _github.GitHubUnavailable as err:
+        error = DiagnosticError(
+            code="github-unavailable",
+            message="Could not fetch implementation versions from GitHub.",
+            causes=[str(err)],
+            hint_stmt="Check your network connection and try again.",
+        )
+        STDERR.print(error)
+        return EX.UNAVAILABLE
+
+    match format:
+        case "json":
+            click.echo(json.dumps(results, indent=2))
+        case "plain":
+            if len(results) == 1:
+                ((_, impl_versions),) = results.items()
+                for version in impl_versions:
+                    click.echo(version)
+            else:
+                for id, impl_versions in results.items():
+                    for version in impl_versions:
+                        click.echo(f"{id} {version}")
+        case "pretty":
+            table = Table("Implementation", "Versions")
+            for id, impl_versions in results.items():
+                table.add_row(
+                    id,
+                    ", ".join(impl_versions)
+                    if impl_versions
+                    else Text("(none)", style="dim"),
+                )
+            STDOUT.print(table)
+        case "markdown":
+            if results:
+                rows = [
+                    [id, ", ".join(impl_versions) or "(none)"]
+                    for id, impl_versions in results.items()
+                ]
+                click.echo(
+                    convert_table_to_markdown(
+                        columns=["Implementation", "Versions"],
+                        rows=rows,
+                    ),
+                )
+
+    return 0
 
 
 async def download_versions_of(id: ConnectableId) -> frozenset[str]:
