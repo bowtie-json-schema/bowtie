@@ -976,7 +976,7 @@ def _annotation_cell(
     type=int,
     help=(
         "How many quantiles should be emitted for the compliance numbers? "
-        "Computing quantiles only is sensical if this number is more than the "
+        "Computing quantiles only is sensical if this number is less than the "
         "number of implementations reported on. By default, we compute "
         "quartiles."
     ),
