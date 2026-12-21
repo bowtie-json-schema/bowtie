@@ -55,7 +55,7 @@ def happy(id: str, **params: Any) -> Connector:
     The name is inspired by the Happy Eyeballs algorithm in networking.
     """
     try:
-        return Direct.from_id(id=id)
+        return Direct.from_id(id=id, **params)
     except CannotConnect as err:
         # FIXME: we seem to have trouble differentiating here between
         #        'we know which implementation that is but something is still
