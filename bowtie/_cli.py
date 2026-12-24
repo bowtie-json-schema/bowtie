@@ -2545,10 +2545,12 @@ async def smoke(
             output = {id: result.serializable() for id, _, result in filtered}
             echo(json.dumps(output, indent=2))
         case [(_, _, result)], "pretty":
-            STDOUT.print(result)
+            if echo is click.echo:
+                STDOUT.print(result)
         case _, "pretty":
-            for _, _, each in filtered:
-                STDOUT.print(each)
+            if echo is click.echo:
+                for _, _, each in filtered:
+                    STDOUT.print(each)
         case _, "markdown":
             for _, info, result in filtered:
                 echo(f"# {info.name} ({info.language})\n")
