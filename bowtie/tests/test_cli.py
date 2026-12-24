@@ -48,3 +48,51 @@ def test_commands_are_sorted_into_bins():
     )
     stdout = result.stdout.decode("utf-8").strip()
     assert not any("─ Commands ─" in i for i in stdout.splitlines()), stdout
+
+
+def test_smoke_quiet_pretty_suppresses_output(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, MagicMock
+    import asyncio
+    import inspect
+
+    import click
+
+    from bowtie import _cli
+
+    mock_impl = MagicMock()
+    mock_impl.report_id = "test-impl"
+    mock_impl.info.name = "test-impl"
+    mock_impl.info.language = "python"
+    mock_impl.smoke = AsyncMock(return_value=SimpleNamespace(success=True))
+
+    class _FakeStart:
+        async def __aiter__(self):
+            yield None, mock_impl
+
+    mock_stdout = MagicMock()
+    monkeypatch.setattr(_cli, "STDOUT", mock_stdout)
+
+    smoke_fn = inspect.unwrap(_cli.smoke.callback)
+
+    exit_code = asyncio.run(
+        smoke_fn(
+            start=_FakeStart,
+            format="pretty",
+            echo=lambda *_, **__: None,
+            failures_only=False,
+        ),
+    )
+    assert exit_code == 0
+    mock_stdout.print.assert_not_called()
+
+    exit_code = asyncio.run(
+        smoke_fn(
+            start=_FakeStart,
+            format="pretty",
+            echo=click.echo,
+            failures_only=False,
+        ),
+    )
+    assert exit_code == 0
+    mock_stdout.print.assert_called_once()
