@@ -973,7 +973,7 @@ def _annotation_cell(
     "--quantiles",
     "n",
     default=4,
-    type=int,
+    type=click.IntRange(min=1),
     help=(
         "How many quantiles should be emitted for the compliance numbers? "
         "Computing quantiles only is sensical if this number is more than the "
