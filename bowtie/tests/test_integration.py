@@ -4443,6 +4443,30 @@ async def test_validate_specify_dialect(tmp_path):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["0", "-1"])
+async def test_statistics_rejects_non_positive_quantiles(value):
+    report, _ = await bowtie(
+        "run",
+        "-i",
+        "direct:null",
+        stdin=(
+            '{"description":"case","schema":{},"tests":'
+            '[{"description":"valid","instance":1,"valid":true}]}'
+        ),
+    )
+    stdout, stderr = await bowtie(
+        "statistics",
+        "--quantiles",
+        value,
+        stdin=report,
+        exit_code=2,
+    )
+
+    assert stdout == ""
+    assert "--quantiles" in stderr
+
+
+@pytest.mark.asyncio
 @pytest.mark.containers
 async def test_statistics_pretty(envsonschema):
     raw = """
