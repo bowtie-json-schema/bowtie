@@ -96,3 +96,32 @@ def test_smoke_quiet_pretty_suppresses_output(monkeypatch):
     )
     assert exit_code == 0
     mock_stdout.print.assert_called_once()
+
+    class _FakeMultiStart:
+        async def __aiter__(self):
+            yield None, mock_impl
+            yield None, mock_impl
+
+    mock_stdout.reset_mock()
+    exit_code = asyncio.run(
+        smoke_fn(
+            start=_FakeMultiStart,
+            format="pretty",
+            echo=lambda *_, **__: None,
+            failures_only=False,
+        ),
+    )
+    assert exit_code == 0
+    mock_stdout.print.assert_not_called()
+
+    exit_code = asyncio.run(
+        smoke_fn(
+            start=_FakeMultiStart,
+            format="pretty",
+            echo=click.echo,
+            failures_only=False,
+        ),
+    )
+    assert exit_code == 0
+    expected_prints = 2
+    assert mock_stdout.print.call_count == expected_prints
