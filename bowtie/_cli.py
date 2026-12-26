@@ -2174,7 +2174,7 @@ def _trend_table_in_markdown_for(
     versions: Set[str],
     dialects_trend: dict[Dialect, _report.Report],
 ) -> str:
-    rows_data: list[tuple[str, str | None, str]] = []
+    rows_data: list[list[str]] = []
 
     inner_table_columns = [
         "Version",

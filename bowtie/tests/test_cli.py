@@ -77,7 +77,7 @@ def _make_summary_report(*, with_registry: bool):
         if with_registry
         else {"type": "string"},
         tests=[
-            {"description": "a string", "instance": "hello", "valid": True}
+            {"description": "a string", "instance": "hello", "valid": True},
         ],
         registry=registry,
     )
