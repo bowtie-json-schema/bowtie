@@ -72,11 +72,11 @@
 </div>
 
 {#if registryCount > 0}
-  <details style="margin-top: 12px;">
-    <summary class="label" style="cursor: pointer;">
+  <details class="registry-details">
+    <summary class="label registry-summary">
       Registry · {registryCount} {registryCount === 1 ? "schema" : "schemas"}
     </summary>
-    <div style="margin-top: 8px;">
+    <div class="registry-panel">
       <JsonPanel
         label="Registry"
         value={c.registry}
@@ -149,3 +149,26 @@
     </div>
   {/if}
 </div>
+
+<style>
+  .registry-details {
+    margin-top: 12px;
+  }
+
+  .registry-summary {
+    cursor: pointer;
+    display: inline-block;
+    padding: 2px 4px;
+    margin-left: -4px;
+    border-radius: 4px;
+    transition: color 120ms ease;
+  }
+
+  .registry-summary:hover {
+    color: var(--text);
+  }
+
+  .registry-panel {
+    margin-top: 8px;
+  }
+</style>
