@@ -843,7 +843,25 @@ def _results_table(
 
             subtable.add_row(t.syntax(), *cells)
 
-        table.add_row(case.syntax(report.metadata.dialect), subtable)
+        schema_cell = case.syntax(report.metadata.dialect)
+        if case.registry:
+            from jsonschema_lexer import JSONSchemaLexer  # noqa: PLC0415
+            from rich.syntax import Syntax  # noqa: PLC0415
+
+            registry_contents = {
+                k: v.contents for k, v in case.registry.items()
+            }
+            schema_cell = console.Group(
+                schema_cell,
+                Text("\nRegistry:", style="dim"),
+                Syntax(
+                    json.dumps(registry_contents, indent=2),
+                    lexer=JSONSchemaLexer(str(report.metadata.dialect.uri)),
+                    background_color="default",
+                    word_wrap=True,
+                ),
+            )
+        table.add_row(schema_cell, subtable)
         table.add_section()
 
     return table
@@ -855,7 +873,7 @@ def _results_table_in_markdown(
         tuple[TestCase, Iterable[tuple[Test, Mapping[str, AnyTestResult]]]],
     ],
 ):
-    rows_data: list[list[str]] = []
+    rows_data: list[tuple[str, str | None, str]] = []
     final_content = ""
 
     inner_table_columns = ["Instance"]
@@ -904,15 +922,28 @@ def _results_table_in_markdown(
             inner_table_rows,
         )
         schema_name = json.dumps(case.schema, indent=2)
-        row_data = [schema_name, inner_markdown_table]
-        rows_data.append(row_data)
-
-    for idx, row_data in enumerate(rows_data):
-        final_content += (
-            f"### {idx + 1}. Schema:\n ```json\n{row_data[0]}\n```\n\n"
+        registry_json = (
+            json.dumps(
+                {k: v.contents for k, v in case.registry.items()},
+                indent=2,
+            )
+            if case.registry
+            else None
         )
+        rows_data.append((schema_name, registry_json, inner_markdown_table))
+
+    for idx, (schema_name, registry_json, inner_markdown_table) in enumerate(
+        rows_data,
+    ):
+        final_content += (
+            f"### {idx + 1}. Schema:\n ```json\n{schema_name}\n```\n\n"
+        )
+        if registry_json is not None:
+            final_content += (
+                f"### Registry:\n ```json\n{registry_json}\n```\n\n"
+            )
         final_content += "### Results:"
-        final_content += row_data[1]
+        final_content += inner_markdown_table
         final_content += "\n"
 
     return final_content
@@ -2143,7 +2174,7 @@ def _trend_table_in_markdown_for(
     versions: Set[str],
     dialects_trend: dict[Dialect, _report.Report],
 ) -> str:
-    rows_data: list[list[str]] = []
+    rows_data: list[tuple[str, str | None, str]] = []
 
     inner_table_columns = [
         "Version",

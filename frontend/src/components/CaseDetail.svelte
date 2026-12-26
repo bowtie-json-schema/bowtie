@@ -18,6 +18,7 @@
   const implIds = $derived(report.scopedImplIds);
 
   const nDisagree = $derived(report.nDisagree(seq));
+  const registryCount = $derived(c.registry ? Object.keys(c.registry).length : 0);
 
   const implName = (id: string) => data.runMetadata.implementations.get(id)!.name;
   const implLang = (id: string) => data.runMetadata.implementations.get(id)!.language;
@@ -69,6 +70,21 @@
   <JsonPanel label="Schema" value={c.schema} hint="the whole case" />
   <JsonPanel label="Instance" value={c.tests[t].instance} hint="test {t + 1} of {c.tests.length}" />
 </div>
+
+{#if registryCount > 0}
+  <details style="margin-top: 12px;">
+    <summary class="label" style="cursor: pointer;">
+      Registry · {registryCount} {registryCount === 1 ? "schema" : "schemas"}
+    </summary>
+    <div style="margin-top: 8px;">
+      <JsonPanel
+        label="Registry"
+        value={c.registry}
+        hint="{registryCount} referenced {registryCount === 1 ? 'schema' : 'schemas'}"
+      />
+    </div>
+  </details>
+{/if}
 
 <span class="label sec-label">Tests · pick one to inspect</span>
 <div class="tlist">
