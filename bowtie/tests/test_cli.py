@@ -76,7 +76,9 @@ def _make_summary_report(*, with_registry: bool):
         schema={"$ref": "https://example.com/extra.json"}
         if with_registry
         else {"type": "string"},
-        tests=[{"description": "a string", "instance": "hello", "valid": True}],
+        tests=[
+            {"description": "a string", "instance": "hello", "valid": True}
+        ],
         registry=registry,
     )
     metadata = RunMetadata(dialect=dialect, implementations={"foo": impl})
