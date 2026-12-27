@@ -14,6 +14,7 @@ from bowtie._commands import (
 from bowtie._core import Dialect, Example, ImplementationInfo, TestCase
 from bowtie._report import (
     DuplicateImplementation,
+    DuplicateResult,
     InconsistentCases,
     InconsistentDialects,
     Report,
@@ -897,6 +898,25 @@ class TestSplitOnCases:
         kept, rest = Report.split_on_cases([foo, stale, baz])
         assert (kept, rest) == ([foo, baz], [stale])
         assert set(Report.combine(*kept).implementations) == {"foo", "baz"}
+
+
+def test_duplicate_result_raises():
+    result = SeqResult(
+        seq=1,
+        implementation="foo",
+        expected=[None],
+        result=CaseResult(results=[TestResult.VALID]),
+    ).serializable()
+    data = [
+        FOO_RUN.serializable(),
+        SeqCase(seq=1, case=CASE1).serializable(),
+        result,
+        result,
+        NO_FAIL_FAST,
+    ]
+    with pytest.raises(DuplicateResult) as excinfo:
+        Report.from_input(data)
+    assert excinfo.value.args == ("foo", 1)
 
     def test_a_tie_goes_to_the_newer_report(self):
         valid = CaseResult(results=[TestResult.VALID])

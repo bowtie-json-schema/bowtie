@@ -43,6 +43,12 @@ class DuplicateCase(InvalidReport):
     """
 
 
+class DuplicateResult(InvalidReport):
+    """
+    A `SeqResult` for the same implementation and `Seq` appeared twice.
+    """
+
+
 class MissingFooter(InvalidReport):
     """
     A report is missing its footer.
@@ -279,7 +285,9 @@ class Report:  # noqa: PLW1641
                     result = SeqResult.from_dict(**data)
 
             current = results.get(result.implementation, HashTrieMap())
-            results = results.insert(  # TODO: Complain if present
+            if result.seq in current:
+                raise DuplicateResult(result.implementation, result.seq)
+            results = results.insert(
                 result.implementation,
                 current.insert(result.seq, result),
             )
