@@ -22,7 +22,7 @@ from url import URL
 import httpx
 import referencing_loaders
 
-from bowtie import HOMEPAGE
+from bowtie import HOMEPAGE, _json
 from bowtie._commands import (
     START_V1,
     CaseErrored,
@@ -781,7 +781,7 @@ class Example:
         from rich.syntax import Syntax  # noqa: PLC0415
 
         return Syntax(
-            json.dumps(self.instance),
+            _json.dumps(self.instance),
             lexer=JsonLexer(),
             background_color="default",
             word_wrap=True,
@@ -834,7 +834,7 @@ class Test:
         from rich.syntax import Syntax  # noqa: PLC0415
 
         return Syntax(
-            json.dumps(self.instance),
+            _json.dumps(self.instance),
             lexer=JsonLexer(),
             background_color="default",
             word_wrap=True,
@@ -916,7 +916,7 @@ class TestCase:
         from rich.syntax import Syntax  # noqa: PLC0415
 
         return Syntax(
-            json.dumps(self.schema, indent=2),
+            _json.dumps(self.schema, indent=2),
             lexer=JSONSchemaLexer(str(dialect.uri)),
             background_color="default",
             word_wrap=True,
@@ -930,7 +930,7 @@ class TestCase:
 
         But that can change.
         """
-        return json.dumps(self.serializable(), sort_keys=True)
+        return _json.dumps(self.serializable(), sort_keys=True)
 
     def expected_results(self) -> Sequence[Expectation]:
         return [each.expected() for each in self.tests]
