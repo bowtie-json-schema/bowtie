@@ -59,6 +59,14 @@ def test_dumps_rejects_non_finite_decimal():
         _json.dumps(Decimal("Infinity"))
 
 
+def test_parse_float_zero_vs_underflow():
+    parsed = _json.loads('{"pos": 0.0, "neg": -0.0, "underflow": 1e-400}')
+    assert type(parsed["pos"]) is float
+    assert type(parsed["neg"]) is float
+    assert isinstance(parsed["underflow"], Decimal)
+    assert parsed["underflow"] == Decimal("1e-400")
+
+
 def test_validation_cases_preserve_bignum_decimals(tmp_path):
     suite_file = tmp_path / "bignum.json"
     suite_file.write_text(

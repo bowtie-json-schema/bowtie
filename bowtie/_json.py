@@ -21,7 +21,8 @@ def _parse_float(token: str) -> float | Decimal:
     as_float = float(token)
     as_decimal = Decimal(token)
     if as_decimal.is_finite() and (
-        not as_float or as_decimal != Decimal(str(as_float))
+        (as_float == 0 and as_decimal != 0)
+        or as_decimal != Decimal(str(as_float))
     ):
         return as_decimal
     return as_float
