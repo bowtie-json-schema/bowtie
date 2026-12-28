@@ -1011,6 +1011,10 @@ def statistics(
 
     can be useful to retrieve the latest report for a specific dialect.
     """
+    if report.is_empty:
+        STDERR.print("[bold red]No test cases ran.[/]")
+        return EX.NOINPUT
+
     dialect, ran_on_date = report.metadata.dialect, report.metadata.started
     unsuccessful = report.compliance_by_implementation().values()
     statistics = dict(

@@ -4443,6 +4443,27 @@ async def test_validate_specify_dialect(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_statistics_no_cases():
+    report, _ = await bowtie(
+        "run",
+        "-i",
+        "direct:null",
+        stdin=(
+            '{"description":"one","schema":{},'
+            '"tests":[{"description":"t","instance":1}]}'
+        ),
+    )
+    header, *_, footer = report.splitlines()
+    stdout, stderr = await bowtie(
+        "statistics",
+        stdin=f"{header}\n{footer}\n",
+        exit_code=EX.NOINPUT,
+    )
+    assert not stdout
+    assert "No test cases ran." in stderr
+
+
+@pytest.mark.asyncio
 @pytest.mark.containers
 async def test_statistics_pretty(envsonschema):
     raw = """
