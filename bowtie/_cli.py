@@ -46,6 +46,7 @@ from bowtie import (
     _benchmarks,
     _connectables,
     _github,
+    _json,
     _report,
     _suite,
 )
@@ -1337,7 +1338,7 @@ class JSON(click.File):
         param: click.Parameter | None,
         ctx: click.Context | None,
     ) -> Any:
-        return json.load(super().convert(value, param, ctx))
+        return _json.load(super().convert(value, param, ctx))
 
 
 @subcommand
@@ -1378,7 +1379,7 @@ def run(
     of a test case.
     """
     cases = filter(
-        TestCase.from_dict(dialect=dialect, **json.loads(line))
+        TestCase.from_dict(dialect=dialect, **_json.loads(line))
         for line in input
     )
 

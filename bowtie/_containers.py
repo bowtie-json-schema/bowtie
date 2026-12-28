@@ -13,7 +13,6 @@ from __future__ import annotations
 from contextlib import AsyncExitStack, asynccontextmanager
 from os import environ
 from typing import TYPE_CHECKING
-import json
 
 from attrs import field, frozen, mutable
 from imaged import (
@@ -28,6 +27,7 @@ from imaged import (
 )
 import anyio
 
+from bowtie import _json
 from bowtie._core import InvalidResponse, Restarted
 from bowtie.exceptions import (
     CannotConnect,
@@ -103,7 +103,7 @@ class Connection:
         session = await self._session
 
         try:
-            await session.send(json.dumps(message))
+            await session.send(_json.dumps(message))
         except SessionClosed:
             self._restarts -= 1
             self._connected_to = None
@@ -126,8 +126,8 @@ class Connection:
                 return
 
             try:
-                return json.loads(response)
-            except json.JSONDecodeError as err:
+                return _json.loads(response)
+            except _json.JSONDecodeError as err:
                 raise InvalidResponse(contents=response) from err
 
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, TypedDict
 import importlib.metadata
-import json
 import sys
 
 from attrs import asdict, field, frozen
@@ -12,6 +11,7 @@ from rpds import HashTrieMap
 from url import URL
 import structlog.stdlib
 
+from bowtie import _json
 from bowtie._commands import Seq, SeqCase, SeqResult, Unsuccessful
 from bowtie._core import Dialect, TestCase, sortable_version_key
 from bowtie._direct_connectable import Direct
@@ -71,7 +71,7 @@ class InconsistentCases(InvalidReport):
 
 
 def writer(file: TextIO = sys.stdout) -> Callable[..., Any]:
-    return lambda **result: file.write(f"{json.dumps(result)}\n")  # type: ignore[reportUnknownArgumentType]
+    return lambda **result: file.write(f"{_json.dumps(result)}\n")  # type: ignore[reportUnknownArgumentType]
 
 
 @frozen
@@ -288,7 +288,7 @@ class Report:  # noqa: PLW1641
 
     @classmethod
     def from_serialized(cls, serialized: Iterable[str]) -> Self:
-        return cls.from_input(json.loads(line) for line in serialized)
+        return cls.from_input(_json.loads(line) for line in serialized)
 
     @classmethod
     def empty(
@@ -458,16 +458,16 @@ class Report:  # noqa: PLW1641
         """
         Serialize this report for consumption by `Report.from_serialized`.
         """
-        yield json.dumps(self.metadata.serializable())
+        yield _json.dumps(self.metadata.serializable())
         for seq, case in sorted(self._cases.items()):
-            yield json.dumps(
+            yield _json.dumps(
                 SeqCase(seq=seq, case=case).serializable(),
             )
         for impl_id in sorted(self._results):
             impl_results = self._results[impl_id]
             for seq in sorted(impl_results):
-                yield json.dumps(impl_results[seq].serializable())
-        yield json.dumps({"did_fail_fast": self.did_fail_fast})
+                yield _json.dumps(impl_results[seq].serializable())
+        yield _json.dumps({"did_fail_fast": self.did_fail_fast})
 
     @property
     def implementations(self) -> Mapping[ConnectableId, ImplementationInfo]:

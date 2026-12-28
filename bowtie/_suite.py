@@ -10,7 +10,6 @@ from fnmatch import fnmatch
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
-import json
 import os
 import zipfile
 
@@ -20,7 +19,7 @@ import click
 import rich
 import rich.console
 
-from bowtie import GITHUB, _github
+from bowtie import GITHUB, _github, _json
 from bowtie._core import Dialect, TestCase
 
 if TYPE_CHECKING:
@@ -328,7 +327,7 @@ def validation_cases_from(
 ) -> Iterable[TestCase]:
     expected_tags = _expected_tags(dialect)
     for path in paths:
-        data = json.loads(path.read_text())
+        data = _json.loads(path.read_text())
 
         if "tests" not in data:
             continue
@@ -376,7 +375,7 @@ def annotation_cases_from(
     dialect: Dialect,
 ) -> Iterable[TestCase]:
     for path in paths:
-        data = json.loads(path.read_text())
+        data = _json.loads(path.read_text())
         if "suite" not in data:
             continue
         for case in data["suite"]:
