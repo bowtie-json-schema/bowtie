@@ -42,7 +42,11 @@ def load(fp: Any) -> Any:
 
 
 def _encode_dict(
-    value: dict[Any, Any], *, indent: int | None, sort_keys: bool, depth: int
+    value: dict[Any, Any],
+    *,
+    indent: int | None,
+    sort_keys: bool,
+    depth: int,
 ) -> str:
     items = (
         sorted(value.items(), key=lambda item: item[0])
