@@ -41,7 +41,9 @@ def load(fp: Any) -> Any:
     return json.load(fp, parse_float=_parse_float)
 
 
-def _encode_dict( value: dict[Any, Any],*,indent: int | None,sort_keys: bool,depth: int,) -> str:
+def _encode_dict(
+    value: dict[Any, Any], *, indent: int | None, sort_keys: bool, depth: int
+) -> str:
     items = (
         sorted(value.items(), key=lambda item: item[0])
         if sort_keys
@@ -67,7 +69,13 @@ def _encode_dict( value: dict[Any, Any],*,indent: int | None,sort_keys: bool,dep
     return f"{{\n{inner}\n{end_pad}}}"
 
 
-def _encode_seq(value: list[Any] | tuple[Any, ...],*,indent: int | None,sort_keys: bool,depth: int,) -> str:
+def _encode_seq(
+    value: list[Any] | tuple[Any, ...],
+    *,
+    indent: int | None,
+    sort_keys: bool,
+    depth: int,
+) -> str:
     if not value:
         return "[]"
     next_depth = depth + 1

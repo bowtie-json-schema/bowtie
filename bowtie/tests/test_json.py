@@ -48,13 +48,7 @@ def test_preserves_high_precision_decimals_round_trip():
 def test_dumps_indent_and_sort_keys():
     data = _json.loads('{"b": [1.5, 2], "a": 0.123456789123456789}')
     assert _json.dumps(data, indent=2, sort_keys=True) == (
-        "{\n"
-        '  "a": 0.123456789123456789,\n'
-        '  "b": [\n'
-        "    1.5,\n"
-        "    2\n"
-        "  ]\n"
-        "}"
+        '{\n  "a": 0.123456789123456789,\n  "b": [\n    1.5,\n    2\n  ]\n}'
     )
 
 
@@ -142,6 +136,8 @@ def test_validation_cases_preserve_bignum_decimals(tmp_path):
         TestCase.from_dict(
             dialect=DIALECT_2020,
             **_json.loads(_json.dumps(case.serializable())),
-        ).tests[1].instance,
+        )
+        .tests[1]
+        .instance,
         Decimal,
     )
