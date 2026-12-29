@@ -453,7 +453,8 @@ class HarnessClient:
 
     async def _get_back_up_to_date(self):
         for each in self._if_replaying:
-            await self.request(each)  # TODO: response assert?
+            request = each.to_request(registry=self._registry)
+            await self._connection.request(request)
 
     async def transition[R](self, cmd: Command[R]) -> tuple[Self, R | None]:
         response = await self.request(cmd)
@@ -469,7 +470,6 @@ class HarnessClient:
             response = await self._connection.request(request)
         except Restarted:
             await self._get_back_up_to_date()
-            # FIXME: Probably handle infinitely restarting harnesses
             response = await self._connection.request(request)
         if response is not None:
             return cmd.from_response(response, registry=self._registry)
