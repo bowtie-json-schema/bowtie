@@ -1377,10 +1377,60 @@ def run(
     include in the schema registry, or otherwise exactly control the contents
     of a test case.
     """
-    cases = filter(
-        TestCase.from_dict(dialect=dialect, **json.loads(line))
-        for line in input
-    )
+    source = getattr(input, "name", "<stdin>")
+    cases = []
+    for lineno, line in enumerate(input, 1):
+        if isinstance(line, str):
+            stripped = line.strip()
+        else:
+            stripped = line.decode().strip()
+        if not stripped:
+            continue
+        try:
+            data = json.loads(stripped)
+        except json.JSONDecodeError as err:
+            error = DiagnosticError(
+                code="invalid-run-input",
+                message="Invalid JSON in Bowtie run input.",
+                causes=[
+                    f"{source} line {lineno} is not valid JSON.",
+                    str(err),
+                ],
+                hint_stmt=(
+                    "Each non-blank line must be a JSON object describing "
+                    "a test case."
+                ),
+            )
+            STDERR.print(error)
+            return EX.DATAERR
+        if not isinstance(data, dict):
+            error = DiagnosticError(
+                code="invalid-run-input",
+                message="Invalid Bowtie run input.",
+                causes=[
+                    f"{source} line {lineno} is not a JSON object.",
+                ],
+                hint_stmt="Each test case must be a JSON object.",
+            )
+            STDERR.print(error)
+            return EX.DATAERR
+        try:
+            case = TestCase.from_dict(dialect=dialect, **data)
+        except (TypeError, ValueError) as err:
+            error = DiagnosticError(
+                code="invalid-run-input",
+                message="Invalid Bowtie run input.",
+                causes=[f"{source} line {lineno}: {err}"],
+                hint_stmt=(
+                    "Each test case requires 'description', 'schema', and "
+                    "'tests' fields."
+                ),
+            )
+            STDERR.print(error)
+            return EX.DATAERR
+        cases.append(case)
+
+    cases = filter(cases)
 
     return asyncio.run(
         _run_parallel(**kwargs, cases=cases, dialect=dialect, jobs=jobs),
