@@ -472,6 +472,107 @@ class TestRun:
         ], stderr
 
     @pytest.mark.asyncio
+    async def test_run_skips_blank_lines(self):
+        async with run("-i", "direct:null") as send:
+            results, stderr = await send(
+                '{"description": "foo", "schema": {}, '
+                '"tests": [{"description": "bar", "instance": {}}] }\n'
+                "\n"
+                '{"description": "baz", "schema": {}, '
+                '"tests": [{"description": "qux", "instance": {}}] }\n',
+            )
+
+        assert len(results) == 2, stderr  # noqa: PLR2004
+        assert stderr == "Ran 2 test cases.\n"
+
+    @pytest.mark.asyncio
+    async def test_run_physical_line_numbering(self):
+        stdout, stderr = await bowtie(
+            "run",
+            "-i",
+            "direct:null",
+            stdin=(
+                '{"description": "foo", "schema": {}, "tests": ['
+                '{"description": "bar", "instance": {}}]}\n'
+                "\n"
+                '{"description": "baz", "schema": {}, "tests": ['
+                '{"description": "qux", "instance": {}}]}\n'
+                "not json\n"
+            ),
+            exit_code=EX.DATAERR,
+        )
+        assert stdout == ""
+        assert "<stdin>" in stderr, stderr
+        assert "line 4" in stderr, stderr
+
+    @pytest.mark.asyncio
+    async def test_run_invalid_json(self):
+        stdout, stderr = await bowtie(
+            "run",
+            "-i",
+            "direct:null",
+            stdin="not json",
+            exit_code=EX.DATAERR,
+        )
+        assert stdout == ""
+        assert "<stdin>" in stderr, stderr
+        assert "line 1" in stderr, stderr
+
+    @pytest.mark.asyncio
+    async def test_run_blank_only(self):
+        stdout, stderr = await bowtie(
+            "run",
+            "-i",
+            "direct:null",
+            stdin="\n\n\n",
+            exit_code=EX.NOINPUT,
+        )
+        assert stdout == ""
+        assert "No test cases ran" in stderr, stderr
+
+    @pytest.mark.asyncio
+    async def test_run_missing_tests(self):
+        stdout, stderr = await bowtie(
+            "run",
+            "-i",
+            "direct:null",
+            stdin='{"schema": {}}',
+            exit_code=EX.DATAERR,
+        )
+        assert stdout == ""
+        assert "<stdin>" in stderr, stderr
+        assert "line 1" in stderr, stderr
+
+    @pytest.mark.asyncio
+    async def test_run_non_object(self):
+        stdout, stderr = await bowtie(
+            "run",
+            "-i",
+            "direct:null",
+            stdin="[1, 2, 3]",
+            exit_code=EX.DATAERR,
+        )
+        assert stdout == ""
+        assert "<stdin>" in stderr, stderr
+        assert "line 1" in stderr, stderr
+
+    @pytest.mark.asyncio
+    async def test_run_file_input_diagnostic(self, tmp_path):
+        tests = tmp_path / "tests.jsonl"
+        tests.write_text("not json\n")
+
+        stdout, stderr = await bowtie(
+            "run",
+            "-i",
+            "direct:null",
+            str(tests),
+            exit_code=EX.DATAERR,
+        )
+        assert stdout == ""
+        assert str(tests) in stderr.replace("\n", ""), stderr
+        assert "line 1" in stderr, stderr
+
+    @pytest.mark.asyncio
     async def test_with_registry(self):
         raw = """
             {"description":"one","schema":{"type": "integer"}, "registry":{"urn:example:foo": "http://example.com"},"tests":[{"description":"valid:1","instance":12},{"description":"valid:0","instance":12.5}]}
