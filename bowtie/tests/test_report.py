@@ -899,6 +899,16 @@ class TestSplitOnCases:
         assert (kept, rest) == ([foo, baz], [stale])
         assert set(Report.combine(*kept).implementations) == {"foo", "baz"}
 
+    def test_a_tie_goes_to_the_newer_report(self):
+        valid = CaseResult(results=[TestResult.VALID])
+        older = _report_data("foo", FOO, [(CASE1, valid)])
+        older[0]["started"] = "2026-01-01T00:00:00+00:00"
+        newer = _report_data("bar", BAR, [(CASE2, valid)])
+        newer[0]["started"] = "2026-02-01T00:00:00+00:00"
+        foo, bar = Report.from_input(older), Report.from_input(newer)
+        assert Report.split_on_cases([foo, bar]) == ([bar], [foo])
+        assert Report.split_on_cases([bar, foo]) == ([bar], [foo])
+
 
 def test_duplicate_result_raises():
     result = SeqResult(
@@ -917,13 +927,3 @@ def test_duplicate_result_raises():
     with pytest.raises(DuplicateResult) as excinfo:
         Report.from_input(data)
     assert excinfo.value.args == ("foo", 1)
-
-    def test_a_tie_goes_to_the_newer_report(self):
-        valid = CaseResult(results=[TestResult.VALID])
-        older = _report_data("foo", FOO, [(CASE1, valid)])
-        older[0]["started"] = "2026-01-01T00:00:00+00:00"
-        newer = _report_data("bar", BAR, [(CASE2, valid)])
-        newer[0]["started"] = "2026-02-01T00:00:00+00:00"
-        foo, bar = Report.from_input(older), Report.from_input(newer)
-        assert Report.split_on_cases([foo, bar]) == ([bar], [foo])
-        assert Report.split_on_cases([bar, foo]) == ([bar], [foo])
